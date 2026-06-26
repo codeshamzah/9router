@@ -519,7 +519,7 @@ const PROVIDERS = {
             await new Promise(resolve => setTimeout(resolve, 5000));
           }
         };
-        doOnboard().catch(() => {});
+        doOnboard().catch((e) => { console.warn("[OAuth] antigravity onboarding failed:", e?.message); });
       }
 
       return { userInfo, projectId };
@@ -1121,7 +1121,7 @@ const PROVIDERS = {
             const profile = await profileRes.json();
             orgId = profile.organizations?.[0]?.id || null;
           }
-        } catch {}
+        } catch (e) { console.debug("[OAuth] profile fetch for orgId failed:", e?.message); }
         return { ok: true, data: { access_token: data.token, _userEmail: data.userEmail, _orgId: orgId } };
       }
       return { ok: false, data: { error: "authorization_pending" } };

@@ -193,7 +193,7 @@ async function handleSingleModelChat(body, modelStr, clientRawRequest = null, re
       if (pid) {
         refreshedCredentials.projectId = pid;
         // Persist to DB in background so subsequent requests have it immediately
-        updateProviderCredentials(credentials.connectionId, { projectId: pid }).catch(() => { });
+        updateProviderCredentials(credentials.connectionId, { projectId: pid }).catch((e) => { log.warn("CHAT", `Failed to persist projectId for ${provider}:`, e?.message); });
       }
     }
 

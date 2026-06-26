@@ -129,8 +129,8 @@ export function createDisconnectAwareStream(transformStream, streamController, o
       } catch (error) {
         const wasConnected = streamController.isConnected();
         streamController.handleError(error);
-        reader.cancel().catch(() => {});
-        writer.abort().catch(() => {});
+        reader.cancel().catch(() => {}); // may already be closed
+        writer.abort().catch(() => {}); // may already be closed
 
         // Treat network resets / socket hang up / abort as graceful close
         const msg = error?.message || "";

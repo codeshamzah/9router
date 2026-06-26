@@ -63,7 +63,7 @@ function decompressPayload(payload, flags) {
         debugLog(`[DECOMPRESS] Detected JSON error, skipping decompression`);
         return payload;
       }
-    } catch {}
+    } catch {} // binary payload may not be valid UTF-8
   }
 
   if (
@@ -331,7 +331,7 @@ export class CursorExecutor extends BaseExecutor {
             }
             return createErrorResponse(JSON.parse(text));
           }
-        } catch {}
+        } catch {} // binary frame may not be valid JSON
       }
 
       const result = extractTextFromResponse(new Uint8Array(payload));
@@ -511,7 +511,7 @@ export class CursorExecutor extends BaseExecutor {
             }
             return createErrorResponse(JSON.parse(text));
           }
-        } catch {}
+        } catch {} // binary frame may not be valid JSON
       }
 
       const result = extractTextFromResponse(new Uint8Array(payload));

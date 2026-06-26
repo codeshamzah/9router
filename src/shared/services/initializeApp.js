@@ -75,14 +75,14 @@ export async function initializeApp() {
       g.signalHandlersRegistered = true;
     }
 
-    ensureCloudflared().catch(() => {});
+    ensureCloudflared().catch((e) => { console.error("[InitApp] ensureCloudflared failed:", e?.message); });
 
     // Sync mitmAlias DB → JSON cache so standalone MITM server can read it
-    syncMitmAliasCache().catch(() => {});
+    syncMitmAliasCache().catch((e) => { console.error("[InitApp] syncMitmAliasCache failed:", e?.message); });
 
     // Auto-respawn tunnel when cloudflared exits unexpectedly (e.g. network change drop)
     setTunnelUnexpectedExitCallback(() => {
-      safeRestartTunnel("unexpected-exit").catch(() => {});
+      safeRestartTunnel("unexpected-exit").catch((e) => { console.error("[InitApp] tunnel restart after unexpected-exit failed:", e?.message); });
     });
 
     startWatchdog();
@@ -210,8 +210,8 @@ async function safeRestartTailscale(reason) {
 function startWatchdog() {
   if (g.watchdogInterval) return;
   g.watchdogInterval = setInterval(() => {
-    safeRestartTunnel("watchdog").catch(() => {});
-    safeRestartTailscale("watchdog").catch(() => {});
+    safeRestartTunnel("watchdog").catch((e) => { console.error("[Watchdog] tunnel restart failed:", e?.message); });
+    safeRestartTailscale("watchdog").catch((e) => { console.error("[Watchdog] tailscale restart failed:", e?.message); });
   }, WATCHDOG_INTERVAL_MS);
   if (g.watchdogInterval.unref) g.watchdogInterval.unref();
 }
@@ -267,8 +267,8 @@ function startNetworkMonitor() {
       const reason = onlineEdge ? "online"
         : wasSleep && networkChanged ? "sleep+netchange"
         : wasSleep ? "sleep" : "netchange";
-      safeRestartTunnel(reason).catch(() => {});
-      safeRestartTailscale(reason).catch(() => {});
+      safeRestartTunnel(reason).catch((e) => { console.error(`[NetworkMonitor] tunnel restart (${reason}) failed:`, e?.message); });
+      safeRestartTailscale(reason).catch((e) => { console.error(`[NetworkMonitor] tailscale restart (${reason}) failed:`, e?.message); });
     } catch (err) {
       console.log("[NetworkMonitor] error:", err.message);
     }
