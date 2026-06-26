@@ -1,7 +1,14 @@
 import { NextResponse } from "next/server";
+import { cookies } from "next/headers";
 import { killAppProcesses, spawnUpdaterAndExit } from "@/lib/appUpdater";
+import { verifyDashboardAuthToken } from "@/lib/auth/dashboardSession";
 
 export async function POST() {
+  const token = cookies().get("auth_token")?.value;
+  if (!(await verifyDashboardAuthToken(token))) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
   if (process.env.NODE_ENV !== "production") {
     return NextResponse.json(
       { success: false, message: "Update is only available in production build (9router CLI)" },
