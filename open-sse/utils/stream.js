@@ -163,7 +163,7 @@ export function createSSEStream(options = {}) {
                 output = `data: ${JSON.stringify(parsed)}\n`;
                 injectedUsage = true;
               }
-            } catch { }
+            } catch { /* non-JSON SSE data line in passthrough — skip silently */ }
           }
 
           if (!injectedUsage) {
@@ -333,7 +333,7 @@ export function createSSEStream(options = {}) {
           if (hasValidUsage(usage)) {
             logUsage(provider, usage, model, connectionId, apiKey);
           } else {
-            appendRequestLog({ model, provider, connectionId, tokens: null, status: "200 OK" }).catch(() => { });
+            appendRequestLog({ model, provider, connectionId, tokens: null, status: "200 OK" }).catch((e) => { console.debug("[stream] appendRequestLog failed:", e?.message); });
           }
           
           // IMPORTANT: In passthrough mode we still must terminate the SSE stream.
@@ -416,7 +416,7 @@ export function createSSEStream(options = {}) {
         if (hasValidUsage(state?.usage)) {
           logUsage(state.provider || targetFormat, state.usage, model, connectionId, apiKey);
         } else {
-          appendRequestLog({ model, provider, connectionId, tokens: null, status: "200 OK" }).catch(() => { });
+          appendRequestLog({ model, provider, connectionId, tokens: null, status: "200 OK" }).catch((e) => { console.debug("[stream] appendRequestLog failed:", e?.message); });
         }
         
         if (onStreamComplete) {
@@ -426,7 +426,7 @@ export function createSSEStream(options = {}) {
           }, state?.usage, ttftAt);
         }
       } catch (error) {
-        console.log("Error in flush:", error);
+        console.error("[stream] Error in flush:", error?.message || error);
       }
     }
   });

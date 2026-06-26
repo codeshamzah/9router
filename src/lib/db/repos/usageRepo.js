@@ -92,7 +92,7 @@ async function getConnectionMapCached() {
     for (const c of all) map[c.id] = c.name || c.email || c.id;
     connCache.map = map;
     connCache.ts = Date.now();
-  } catch {}
+  } catch (e) { console.debug("[usageRepo] getConnectionMapCached failed:", e?.message); }
   return connCache.map;
 }
 
@@ -107,7 +107,7 @@ async function ensureRingInitialized() {
       apiKey: r.apiKey, endpoint: r.endpoint, cost: r.cost, status: r.status,
       tokens: parseJson(r.tokens, {}),
     }));
-  } catch {}
+  } catch (e) { console.debug("[usageRepo] ensureRingInitialized failed:", e?.message); }
 }
 
 async function calculateCost(provider, model, tokens) {
@@ -326,7 +326,7 @@ export async function getUsageStats(period = "all") {
   ]);
 
   let allConnections = [];
-  try { allConnections = await getProviderConnections(); } catch {}
+  try { allConnections = await getProviderConnections(); } catch (e) { console.debug("[usageRepo] getProviderConnections failed:", e?.message); }
   const connectionMap = {};
   for (const c of allConnections) connectionMap[c.id] = c.name || c.email || c.id;
 
@@ -334,10 +334,10 @@ export async function getUsageStats(period = "all") {
   try {
     const nodes = await getProviderNodes();
     for (const n of nodes) if (n.id && n.name) providerNodeNameMap[n.id] = n.name;
-  } catch {}
+  } catch (e) { console.debug("[usageRepo] getProviderNodes failed:", e?.message); }
 
   let allApiKeys = [];
-  try { allApiKeys = await getApiKeys(); } catch {}
+  try { allApiKeys = await getApiKeys(); } catch (e) { console.debug("[usageRepo] getApiKeys failed:", e?.message); }
   const apiKeyMap = {};
   for (const k of allApiKeys) apiKeyMap[k.key] = { name: k.name, id: k.id, createdAt: k.createdAt };
 

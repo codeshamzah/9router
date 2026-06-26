@@ -617,7 +617,7 @@ export async function startDaemonWithPassword(sudoPassword) {
 
 /** Best-effort: ensure daemon running (used for login flow) */
 function ensureDaemon() {
-  startDaemonWithPassword("").catch(() => {});
+  startDaemonWithPassword("").catch((e) => { console.debug("[Tailscale] ensureDaemon failed:", e?.message); });
 }
 
 /** Read AuthURL from `tailscale status --json` (Win exposes it there, not stdout). */
