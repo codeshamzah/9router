@@ -2,14 +2,19 @@ import crypto from "crypto";
 
 const API_KEY_SECRET = process.env.API_KEY_SECRET || "endpoint-proxy-api-key-secret";
 
+if (!process.env.API_KEY_SECRET) {
+  console.warn("[SECURITY] API_KEY_SECRET is not set — using weak default. Set the API_KEY_SECRET environment variable for production use.");
+}
+
 /**
  * Generate 6-char random keyId
  */
 function generateKeyId() {
   const chars = "abcdefghijklmnopqrstuvwxyz0123456789";
+  const bytes = crypto.randomBytes(6);
   let result = "";
   for (let i = 0; i < 6; i++) {
-    result += chars.charAt(Math.floor(Math.random() * chars.length));
+    result += chars.charAt(bytes[i] % chars.length);
   }
   return result;
 }
