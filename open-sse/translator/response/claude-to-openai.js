@@ -1,20 +1,6 @@
 import { register } from "../index.js";
 import { FORMATS } from "../formats.js";
-
-// Create OpenAI chunk helper
-function createChunk(state, delta, finishReason = null) {
-  return {
-    id: `chatcmpl-${state.messageId}`,
-    object: "chat.completion.chunk",
-    created: Math.floor(Date.now() / 1000),
-    model: state.model,
-    choices: [{
-      index: 0,
-      delta,
-      finish_reason: finishReason
-    }]
-  };
-}
+import { createOpenAIChunk } from "../helpers/sharedUtils.js";
 
 // Convert Claude stream chunk to OpenAI format
 export function claudeToOpenAIResponse(chunk, state) {
@@ -28,7 +14,7 @@ export function claudeToOpenAIResponse(chunk, state) {
       state.messageId = chunk.message?.id || `msg_${Date.now()}`;
       state.model = chunk.message?.model;
       state.toolCallIndex = 0;
-      results.push(createChunk(state, { role: "assistant" }));
+      results.push(createOpenAIChunk(state, { role: "assistant" }));
       break;
     }
 
@@ -44,7 +30,7 @@ export function claudeToOpenAIResponse(chunk, state) {
       } else if (block?.type === "thinking") {
         state.inThinkingBlock = true;
         state.currentBlockIndex = chunk.index;
-        results.push(createChunk(state, { content: "<think>" }));
+        results.push(createOpenAIChunk(state, { content: "<think>" }));
       } else if (block?.type === "tool_use") {
         const toolCallIndex = state.toolCallIndex++;
         // Restore original tool name from mapping (Claude OAuth)
@@ -59,7 +45,7 @@ export function claudeToOpenAIResponse(chunk, state) {
           }
         };
         state.toolCalls.set(chunk.index, toolCall);
-        results.push(createChunk(state, { tool_calls: [toolCall] }));
+        results.push(createOpenAIChunk(state, { tool_calls: [toolCall] }));
       }
       break;
     }
@@ -69,14 +55,14 @@ export function claudeToOpenAIResponse(chunk, state) {
       if (chunk.index === state.serverToolBlockIndex) break;
       const delta = chunk.delta;
       if (delta?.type === "text_delta" && delta.text) {
-        results.push(createChunk(state, { content: delta.text }));
+        results.push(createOpenAIChunk(state, { content: delta.text }));
       } else if (delta?.type === "thinking_delta" && delta.thinking) {
-        results.push(createChunk(state, { reasoning_content: delta.thinking }));
+        results.push(createOpenAIChunk(state, { reasoning_content: delta.thinking }));
       } else if (delta?.type === "input_json_delta" && delta.partial_json) {
         const toolCall = state.toolCalls.get(chunk.index);
         if (toolCall) {
           toolCall.function.arguments += delta.partial_json;
-          results.push(createChunk(state, {
+          results.push(createOpenAIChunk(state, {
             tool_calls: [{
               index: toolCall.index,
               id: toolCall.id,
@@ -95,7 +81,7 @@ export function claudeToOpenAIResponse(chunk, state) {
         break;
       }
       if (state.inThinkingBlock && chunk.index === state.currentBlockIndex) {
-        results.push(createChunk(state, { content: "</think>" }));
+        results.push(createOpenAIChunk(state, { content: "</think>" }));
         state.inThinkingBlock = false;
       }
       state.textBlockStarted = false;
@@ -129,13 +115,7 @@ export function claudeToOpenAIResponse(chunk, state) {
 
       if (chunk.delta?.stop_reason) {
         state.finishReason = convertStopReason(chunk.delta.stop_reason);
-        const finalChunk = {
-          id: `chatcmpl-${state.messageId}`,
-          object: "chat.completion.chunk",
-          created: Math.floor(Date.now() / 1000),
-          model: state.model,
-          choices: [{ index: 0, delta: {}, finish_reason: state.finishReason }]
-        };
+        const finalChunk = createOpenAIChunk(state, {}, state.finishReason);
 
         if (state.usage) {
           finalChunk.usage = {
@@ -169,18 +149,9 @@ export function claudeToOpenAIResponse(chunk, state) {
             total_tokens: (state.usage.input_tokens || 0) + (state.usage.output_tokens || 0)
           }
         } : {};
-        results.push({
-          id: `chatcmpl-${state.messageId}`,
-          object: "chat.completion.chunk",
-          created: Math.floor(Date.now() / 1000),
-          model: state.model,
-          choices: [{
-            index: 0,
-            delta: {},
-            finish_reason: finishReason
-          }],
-          ...usageObj
-        });
+        const stopChunk = createOpenAIChunk(state, {}, finishReason);
+        Object.assign(stopChunk, usageObj);
+        results.push(stopChunk);
         state.finishReasonSent = true;
       }
       break;

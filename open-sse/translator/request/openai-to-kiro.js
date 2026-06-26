@@ -12,6 +12,7 @@ import {
   KIRO_AGENTIC_SYSTEM_PROMPT,
   resolveDefaultProfileArn
 } from "../../config/kiroConstants.js";
+import { tryParseJSON } from "../helpers/sharedUtils.js";
 
 /** Render a single tool call as a readable text line. */
 function toolCallToText(name, input) {
@@ -153,14 +154,6 @@ function reconcileOrphanedToolResults(history, currentMessage) {
       delete uim.userInputMessageContext;
     }
   }
-}
-
-/**
- * Safely parse JSON string, returning fallback on failure.
- */
-function safeJSONParse(str, fallback) {
-  if (typeof str !== "string") return str ?? fallback;
-  try { return JSON.parse(str); } catch { return fallback; }
 }
 
 /**
@@ -372,7 +365,7 @@ function convertMessages(messages, tools, model) {
               return {
                 toolUseId: tc.id || uuidv4(),
                 name: tc.function.name,
-                input: safeJSONParse(tc.function.arguments, {})
+                input: tryParseJSON(tc.function.arguments, {})
               };
             } else {
               return {

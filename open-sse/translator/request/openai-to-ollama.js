@@ -1,5 +1,6 @@
 import { register } from "../index.js";
 import { FORMATS } from "../formats.js";
+import { extractTextContent, parseBase64DataURI } from "../helpers/sharedUtils.js";
 
 /**
  * Convert OpenAI request to Ollama format
@@ -80,7 +81,7 @@ function normalizeMessages(messages) {
   for (const msg of messages) {
     // Handle tool result messages (OpenAI format -> Ollama format)
     if (msg.role === "tool") {
-      const toolResult = normalizeContent(msg.content);
+      const toolResult = extractTextContent(msg.content, "\n");
       if (!toolResult) continue;
 
       // Get tool_name from map or use msg.name as fallback
@@ -96,7 +97,7 @@ function normalizeMessages(messages) {
 
     // Handle assistant messages with tool_calls
     if (msg.role === "assistant" && msg.tool_calls) {
-      const content = normalizeContent(msg.content) || "";
+      const content = extractTextContent(msg.content, "\n") || "";
       
       // Convert OpenAI tool_calls format to Ollama format
       const ollamaToolCalls = msg.tool_calls.map(tc => ({
@@ -120,7 +121,7 @@ function normalizeMessages(messages) {
 
     // Normal messages
     const role = msg.role;
-    const content = normalizeContent(msg.content);
+    const content = extractTextContent(msg.content, "\n");
     const images = extractImagesFromContent(msg.content);
 
     // Skip empty messages (except assistant)
@@ -142,27 +143,6 @@ function normalizeMessages(messages) {
 }
 
 /**
- * Normalize content to string
- * Ollama only accepts string content
- */
-function normalizeContent(content) {
-  if (typeof content === "string") {
-    return content;
-  }
-
-  if (Array.isArray(content)) {
-    // Extract text from content array
-    const textParts = content
-      .filter(block => block && block.type === "text" && block.text)
-      .map(block => block.text);
-
-    return textParts.join("\n") || "";
-  }
-
-  return "";
-}
-
-/**
  * Extract base64 images from OpenAI multimodal content blocks.
  * OpenAI image block format:
  *   { type: "image_url", image_url: { url: "data:image/png;base64,..." } }
@@ -179,10 +159,10 @@ function extractImagesFromContent(content) {
     const url = typeof block.image_url === "string" ? block.image_url : block.image_url?.url;
     if (typeof url !== "string" || !url) continue;
 
-    const m = url.match(/^data:[^;]+;base64,([\s\S]+)$/);
-    if (!m) continue;
+    const parsed = parseBase64DataURI(url);
+    if (!parsed) continue;
 
-    images.push(m[1]);
+    images.push(parsed.data);
   }
 
   return images;

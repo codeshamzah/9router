@@ -4,6 +4,7 @@
  */
 import { register } from "../index.js";
 import { FORMATS } from "../formats.js";
+import { createOpenAIChunk } from "../helpers/sharedUtils.js";
 
 /**
  * Parse Kiro SSE event and convert to OpenAI format
@@ -56,6 +57,7 @@ export function convertKiroToOpenAI(chunk, state) {
   if (!state.responseId) {
     state.responseId = `chatcmpl-${Date.now()}`;
     state.created = Math.floor(Date.now() / 1000);
+    state.model = state.model || "kiro";
     state.chunkIndex = 0;
   }
 
@@ -66,23 +68,12 @@ export function convertKiroToOpenAI(chunk, state) {
     const content = data.assistantResponseEvent?.content || data.content || "";
     if (!content) return null;
 
-    const openaiChunk = {
-      id: state.responseId,
-      object: "chat.completion.chunk",
-      created: state.created,
-      model: state.model || "kiro",
-      choices: [{
-        index: 0,
-        delta: {
-          ...(state.chunkIndex === 0 ? { role: "assistant" } : {}),
-          content: content
-        },
-        finish_reason: null
-      }]
+    const delta = {
+      ...(state.chunkIndex === 0 ? { role: "assistant" } : {}),
+      content: content
     };
-
     state.chunkIndex++;
-    return openaiChunk;
+    return createOpenAIChunk(state, delta);
   }
 
   // Handle reasoning/thinking events.
@@ -97,23 +88,12 @@ export function convertKiroToOpenAI(chunk, state) {
       : (reasoning.text || reasoning.content || data.content || "");
     if (!content) return null;
 
-    const openaiChunk = {
-      id: state.responseId,
-      object: "chat.completion.chunk",
-      created: state.created,
-      model: state.model || "kiro",
-      choices: [{
-        index: 0,
-        delta: {
-          ...(state.chunkIndex === 0 ? { role: "assistant" } : {}),
-          reasoning_content: content
-        },
-        finish_reason: null
-      }]
+    const delta = {
+      ...(state.chunkIndex === 0 ? { role: "assistant" } : {}),
+      reasoning_content: content
     };
-
     state.chunkIndex++;
-    return openaiChunk;
+    return createOpenAIChunk(state, delta);
   }
 
   // Handle tool use events
@@ -123,55 +103,34 @@ export function convertKiroToOpenAI(chunk, state) {
     const toolName = toolUse.name || "";
     const toolInput = toolUse.input || {};
 
-    const openaiChunk = {
-      id: state.responseId,
-      object: "chat.completion.chunk",
-      created: state.created,
-      model: state.model || "kiro",
-      choices: [{
+    const delta = {
+      ...(state.chunkIndex === 0 ? { role: "assistant" } : {}),
+      tool_calls: [{
         index: 0,
-        delta: {
-          ...(state.chunkIndex === 0 ? { role: "assistant" } : {}),
-          tool_calls: [{
-            index: 0,
-            id: toolCallId,
-            type: "function",
-            function: {
-              name: toolName,
-              arguments: JSON.stringify(toolInput)
-            }
-          }]
-        },
-        finish_reason: null
+        id: toolCallId,
+        type: "function",
+        function: {
+          name: toolName,
+          arguments: JSON.stringify(toolInput)
+        }
       }]
     };
-
     state.chunkIndex++;
-    return openaiChunk;
+    return createOpenAIChunk(state, delta);
   }
 
   // Handle completion/done events
   if (eventType === "messageStopEvent" || eventType === "done" || data.messageStopEvent) {
     state.finishReason = "stop"; // Mark for usage injection in stream.js
     
-    const openaiChunk = {
-      id: state.responseId,
-      object: "chat.completion.chunk",
-      created: state.created,
-      model: state.model || "kiro",
-      choices: [{
-        index: 0,
-        delta: {},
-        finish_reason: "stop"
-      }]
-    };
+    const finalChunk = createOpenAIChunk(state, {}, "stop");
 
     // Include usage in final chunk if available
     if (state.usage && typeof state.usage === "object") {
-      openaiChunk.usage = state.usage;
+      finalChunk.usage = state.usage;
     }
 
-    return openaiChunk;
+    return finalChunk;
   }
 
 // Handle usage events

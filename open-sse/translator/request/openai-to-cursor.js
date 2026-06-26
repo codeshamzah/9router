@@ -8,20 +8,7 @@
  */
 import { register } from "../index.js";
 import { FORMATS } from "../formats.js";
-
-function extractContent(content) {
-  if (typeof content === "string") return content;
-  if (Array.isArray(content)) {
-    return content
-      .filter(part => {
-        if (!part || typeof part !== "object") return false;
-        return part.type === "text" && typeof part.text === "string";
-      })
-      .map(part => part.text || "")
-      .join("");
-  }
-  return "";
-}
+import { extractTextContent } from "../helpers/sharedUtils.js";
 
 function sanitizeToolResultText(text) {
   // Strip non-printable control chars that can produce backend request errors
@@ -82,13 +69,13 @@ function convertMessages(messages) {
     if (msg.role === "system") {
       result.push({
         role: "user",
-        content: `[System Instructions]\n${extractContent(msg.content)}`
+        content: `[System Instructions]\n${extractTextContent(msg.content)}`
       });
       continue;
     }
 
     if (msg.role === "tool") {
-      const toolContent = extractContent(msg.content);
+      const toolContent = extractTextContent(msg.content);
       const toolCallId = msg.tool_call_id || "";
       const toolMeta = toolCallMetaMap.get(toolCallId) || {};
       const toolName = msg.name || toolMeta.name || "tool";
@@ -116,7 +103,7 @@ function convertMessages(messages) {
               toolCallMetaMap.get(toolCallId) ||
               toolCallMetaMap.get(normalizeToolCallId(toolCallId));
             const toolName = toolMeta?.name || "tool";
-            const toolContent = extractContent(block.content);
+            const toolContent = extractTextContent(block.content);
             parts.push(buildToolResultBlock(toolName, toolCallId, toolContent));
           }
         }
@@ -125,7 +112,7 @@ function convertMessages(messages) {
         continue;
       }
 
-      const content = extractContent(msg.content);
+      const content = extractTextContent(msg.content);
 
       if (msg.role === "assistant" && msg.tool_calls && msg.tool_calls.length > 0) {
         const assistantMsg = { role: "assistant", content: content || "" };
