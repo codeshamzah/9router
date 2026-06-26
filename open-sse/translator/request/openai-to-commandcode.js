@@ -12,6 +12,7 @@
 import { register } from "../index.js";
 import { FORMATS } from "../formats.js";
 import { randomUUID } from "crypto";
+import { tryParseJSON } from "../helpers/sharedUtils.js";
 
 function flattenText(content) {
   if (content == null) return "";
@@ -50,11 +51,7 @@ function toContentBlocks(content) {
   return [{ type: "text", text: String(content) }];
 }
 
-function safeParseJson(s) {
-  if (s == null) return {};
-  if (typeof s !== "string") return s;
-  try { return JSON.parse(s); } catch { return {}; }
-}
+
 
 function convertMessages(messages = []) {
   const out = [];
@@ -95,7 +92,7 @@ function convertMessages(messages = []) {
             type: "tool-call",
             toolCallId: tc.id || "",
             toolName: fn.name || "",
-            input: safeParseJson(fn.arguments),
+            input: tryParseJSON(fn.arguments, {}),
           });
         }
       }

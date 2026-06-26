@@ -1,4 +1,8 @@
 // Gemini helper functions for translator
+import { extractTextContent, tryParseJSON } from "./sharedUtils.js";
+
+// Re-export shared utilities so existing imports continue to work
+export { extractTextContent, tryParseJSON };
 
 // Unsupported JSON Schema constraints that should be removed for Antigravity
 export const UNSUPPORTED_SCHEMA_CONSTRAINTS = [
@@ -81,24 +85,7 @@ export function convertOpenAIContentToParts(content) {
   return parts;
 }
 
-// Extract text content from OpenAI content
-export function extractTextContent(content) {
-  if (typeof content === "string") return content;
-  if (Array.isArray(content)) {
-    return content.filter(c => c.type === "text").map(c => c.text).join("");
-  }
-  return "";
-}
 
-// Try parse JSON safely
-export function tryParseJSON(str) {
-  if (typeof str !== "string") return str;
-  try {
-    return JSON.parse(str);
-  } catch {
-    return null;
-  }
-}
 
 // Generate request ID
 export function generateRequestId() {

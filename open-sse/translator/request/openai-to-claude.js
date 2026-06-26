@@ -2,6 +2,7 @@ import { register } from "../index.js";
 import { FORMATS } from "../formats.js";
 import { CLAUDE_SYSTEM_PROMPT } from "../../config/appConstants.js";
 import { adjustMaxTokens } from "../helpers/maxTokensHelper.js";
+import { extractTextContent, tryParseJSON, parseBase64DataURI } from "../helpers/sharedUtils.js";
 
 // Empty prefix matches real Claude Code behavior (no tool name prefix).
 // Previously "proxy_" was used but this is a detectable fingerprint difference.
@@ -30,7 +31,7 @@ export function openaiToClaudeRequest(model, body, stream) {
     // Extract system messages
     for (const msg of body.messages) {
       if (msg.role === "system") {
-        systemParts.push(typeof msg.content === "string" ? msg.content : extractTextContent(msg.content));
+        systemParts.push(typeof msg.content === "string" ? msg.content : extractTextContent(msg.content, "\n"));
       }
     }
 
@@ -234,11 +235,11 @@ function getContentBlocksFromMessage(msg, toolNameMap = new Map()) {
           });
         } else if (part.type === "image_url") {
           const url = part.image_url.url;
-          const match = url.match(/^data:([^;]+);base64,(.+)$/);
-          if (match) {
+          const parsed = parseBase64DataURI(url);
+          if (parsed) {
             blocks.push({
               type: "image",
-              source: { type: "base64", media_type: match[1], data: match[2] }
+              source: { type: "base64", media_type: parsed.mimeType, data: parsed.data }
             });
           } else if (url.startsWith("http://") || url.startsWith("https://")) {
             blocks.push({
@@ -266,7 +267,7 @@ function getContentBlocksFromMessage(msg, toolNameMap = new Map()) {
         }
       }
     } else if (msg.content) {
-      const text = typeof msg.content === "string" ? msg.content : extractTextContent(msg.content);
+      const text = typeof msg.content === "string" ? msg.content : extractTextContent(msg.content, "\n");
       if (text) {
         blocks.push({ type: "text", text });
       }
@@ -281,7 +282,7 @@ function getContentBlocksFromMessage(msg, toolNameMap = new Map()) {
             type: "tool_use",
             id: tc.id,
             name: toolName,
-            input: tryParseJSON(tc.function.arguments)
+            input: tryParseJSON(tc.function.arguments, tc.function.arguments)
           });
         }
       }
@@ -321,25 +322,6 @@ function convertOpenAIToolChoice(choice) {
   }
 
   return { type: "auto" };
-}
-
-// Extract text from content
-function extractTextContent(content) {
-  if (typeof content === "string") return content;
-  if (Array.isArray(content)) {
-    return content.filter(c => c.type === "text").map(c => c.text).join("\n");
-  }
-  return "";
-}
-
-// Try parse JSON
-function tryParseJSON(str) {
-  if (typeof str !== "string") return str;
-  try {
-    return JSON.parse(str);
-  } catch {
-    return str;
-  }
 }
 
 // OpenAI -> Claude format for Antigravity (without system prompt modifications)

@@ -17,6 +17,7 @@
  */
 import { register } from "../index.js";
 import { FORMATS } from "../formats.js";
+import { createOpenAIChunk } from "../helpers/sharedUtils.js";
 
 function ensureState(state, model) {
   if (!state.responseId) {
@@ -31,16 +32,6 @@ function ensureState(state, model) {
     state.finishReason = null;
     state.usage = null;
   }
-}
-
-function makeChunk(state, delta, finishReason = null) {
-  return {
-    id: state.responseId,
-    object: "chat.completion.chunk",
-    created: state.created,
-    model: state.model,
-    choices: [{ index: 0, delta, finish_reason: finishReason }],
-  };
 }
 
 function mapFinishReason(reason) {
@@ -90,7 +81,7 @@ export function convertCommandCodeToOpenAI(chunk, state) {
       const delta = state.chunkIndex === 0 ? { role: "assistant", content: text } : { content: text };
       state.chunkIndex++;
       state.openText = true;
-      out.push(makeChunk(state, delta));
+      out.push(createOpenAIChunk(state, delta));
       break;
     }
     case "reasoning-delta": {
@@ -101,7 +92,7 @@ export function convertCommandCodeToOpenAI(chunk, state) {
         ? { role: "assistant", reasoning_content: text }
         : { reasoning_content: text };
       state.chunkIndex++;
-      out.push(makeChunk(state, delta));
+      out.push(createOpenAIChunk(state, delta));
       break;
     }
     case "tool-input-start": {
@@ -122,7 +113,7 @@ export function convertCommandCodeToOpenAI(chunk, state) {
         }],
       };
       state.chunkIndex++;
-      out.push(makeChunk(state, delta));
+      out.push(createOpenAIChunk(state, delta));
       break;
     }
     case "tool-input-delta": {
@@ -135,7 +126,7 @@ export function convertCommandCodeToOpenAI(chunk, state) {
           function: { arguments: event.delta || event.inputTextDelta || "" },
         }],
       };
-      out.push(makeChunk(state, delta));
+      out.push(createOpenAIChunk(state, delta));
       break;
     }
     case "tool-call": {
@@ -155,7 +146,7 @@ export function convertCommandCodeToOpenAI(chunk, state) {
         }],
       };
       state.chunkIndex++;
-      out.push(makeChunk(state, delta));
+      out.push(createOpenAIChunk(state, delta));
       break;
     }
     case "finish-step": {
@@ -165,7 +156,7 @@ export function convertCommandCodeToOpenAI(chunk, state) {
     }
     case "finish": {
       const finishReason = state.finishReason || mapFinishReason(event.finishReason || "stop");
-      const finalChunk = makeChunk(state, {}, finishReason);
+      const finalChunk = createOpenAIChunk(state, {}, finishReason);
       const totalUsage = event.totalUsage || state.usage;
       if (totalUsage) {
         finalChunk.usage = {
@@ -181,8 +172,8 @@ export function convertCommandCodeToOpenAI(chunk, state) {
       state.finishReason = "stop";
       const errVal = event.error ?? event.message ?? "unknown";
       const errStr = typeof errVal === "string" ? errVal : JSON.stringify(errVal);
-      out.push(makeChunk(state, { content: `\n\n[CommandCode error: ${errStr}]` }));
-      out.push(makeChunk(state, {}, "stop"));
+      out.push(createOpenAIChunk(state, { content: `\n\n[CommandCode error: ${errStr}]` }));
+      out.push(createOpenAIChunk(state, {}, "stop"));
       break;
     }
     // Silently ignore: start, start-step, reasoning-start, reasoning-end, text-start, text-end,
